@@ -1,0 +1,28 @@
+PROJECT NOVA - FAIRNESS EVALUATION REPORT
+==================================================
+
+Team: Professional Winners
+Members: Aryan Singh, Arnavv Agnihotri
+College: Birla Institute of Technology, Mesra
+
+
+LOGISTICREGRESSION MODEL FAIRNESS EVALUATION
+----------------------------------------
+
+Protected Attribute: gender
+  demographic_parity: 0.0000
+  equalized_odds: 0.0000
+  equalized_opportunity: 0.0000
+  calibration_difference: 0.0003
+
+RANDOMFOREST MODEL FAIRNESS EVALUATION
+----------------------------------------
+
+Protected Attribute: gender
+  demographic_parity: 0.0000
+  equalized_odds: 0.0000
+  equalized_opportunity: 0.0000
+  calibration_difference: 0.0002
+
+
+Report generated on: 2025-09-07 23:39:46.984573

@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Environment files
+.env
+
+# Temporary files
+*.tmp
+
+# Model artifacts (optional)
+# Uncomment if models can be regenerated
+# models/trained_models/*.pkl
+
+# Data (optional)
+# data/raw/*.csv

@@ -1,0 +1,267 @@
+# Project Nova Configuration File
+# GrabHack Campus Edition 2025 - Team Professional Winners
+# Equitable Credit Scoring Engine for Grab Partners
+
+project:
+  name: "Project Nova"
+  version: "1.0.0"
+  description: "Equitable Credit Scoring Engine for Grab's Gig Workers"
+  team: "Professional Winners"
+  members: ["Aryan Singh", "Arnavv Agnihotri"]
+  college: "Birla Institute of Technology, Mesra"
+
+data:
+  raw_data_path: "data/raw/"
+  processed_data_path: "data/processed/"
+  external_data_path: "data/external/"
+  num_samples: 50000
+  train_split: 0.7
+  validation_split: 0.15
+  test_split: 0.15
+  random_state: 42
+  features:
+    numerical:
+      - "monthly_earnings"
+      - "trip_frequency"
+      - "avg_rating"
+      - "completion_rate"
+      - "account_age_months"
+      - "avg_trip_distance"
+      - "peak_hours_ratio"
+      - "weekly_active_days"
+      - "customer_complaints"
+      - "bonus_earnings_ratio"
+    categorical:
+      - "partner_type"
+      - "city"
+      - "vehicle_type"
+      - "service_type"
+      - "education_level"
+      - "age_group"
+      - "gender"
+      - "marital_status"
+    derived:
+      - "earnings_stability_score"
+      - "customer_satisfaction_index"
+      - "platform_engagement_score"
+      - "risk_behavior_score"
+
+models:
+  algorithms:
+    logistic_regression:
+      enabled: true
+      hyperparameters:
+        C: [0.1, 1.0, 10.0]
+        penalty: ["l1", "l2", "elasticnet"]
+        solver: ["liblinear", "saga"]
+        max_iter: 1000
+    random_forest:
+      enabled: true
+      hyperparameters:
+        n_estimators: [100, 200, 300]
+        max_depth: [10, 20, 30, null]
+        min_samples_split: [2, 5, 10]
+        min_samples_leaf: [1, 2, 4]
+        bootstrap: [true, false]
+    xgboost:
+      enabled: true
+      hyperparameters:
+        n_estimators: [100, 200, 300]
+        max_depth: [3, 6, 9]
+        learning_rate: [0.01, 0.1, 0.2]
+        subsample: [0.8, 0.9, 1.0]
+        colsample_bytree: [0.8, 0.9, 1.0]
+    neural_network:
+      enabled: true
+      architecture:
+        hidden_layers: [128, 64, 32]
+        dropout_rate: 0.3
+        activation: "relu"
+        output_activation: "sigmoid"
+      training:
+        epochs: 100
+        batch_size: 32
+        learning_rate: 0.001
+        optimizer: "adam"
+        early_stopping_patience: 10
+    graph_neural_network:
+      enabled: true
+      architecture:
+        hidden_dim: 64
+        num_layers: 3
+        dropout: 0.2
+        aggregation: "mean"
+      training:
+        epochs: 200
+        batch_size: 64
+        learning_rate: 0.001
+
+  ensemble:
+    enabled: true
+    method: "voting"    # voting, stacking, blending
+    weights: "uniform"  # uniform, performance_based
+
+fairness:
+  protected_attributes:
+    - "gender"
+    - "age_group"
+    - "city"
+    - "education_level"
+  metrics:
+    - "demographic_parity"
+    - "equalized_odds"
+    - "equalized_opportunity"
+    - "calibration"
+    - "individual_fairness"
+  thresholds:
+    demographic_parity: 0.1
+    equalized_odds: 0.1
+    equalized_opportunity: 0.1
+    calibration: 0.05
+  bias_mitigation:
+    preprocessing:
+      - "reweighting"
+      - "disparate_impact_remover"
+    inprocessing:
+      - "adversarial_debiasing"
+      - "fairness_constraints"
+    postprocessing:
+      - "calibrated_equalized_odds"
+      - "reject_option_classification"
+
+evaluation:
+  metrics:
+    primary:
+      - "auc_roc"
+      - "auc_pr"
+      - "accuracy"
+      - "precision"
+      - "recall"
+      - "f1_score"
+    fairness:
+      - "demographic_parity_difference"
+      - "equalized_odds_difference"
+      - "average_odds_difference"
+      - "calibration_difference"
+  cross_validation:
+    folds: 5
+    stratified: true
+    random_state: 42
+
+explainability:
+  shap:
+    enabled: true
+    explainer_type: "tree"
+    num_background_samples: 100
+  lime:
+    enabled: true
+    num_features: 10
+    num_samples: 5000
+  feature_importance:
+    enabled: true
+    methods: ["permutation", "built_in", "drop_column"]
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  debug: true
+  reload: true
+  endpoints:
+    predict: "/predict"
+    explain: "/explain"
+    fairness: "/fairness"
+    health: "/health"
+  rate_limiting:
+    requests_per_minute: 100
+  cors:
+    enabled: true
+    origins: ["*"]
+
+webapp:
+  title: "Project Nova - Credit Scoring Dashboard"
+  description: "Equitable Credit Scoring for Grab Partners"
+  host: "0.0.0.0"
+  port: 8501
+  features:
+    real_time_scoring: true
+    bias_monitoring: true
+    model_explanation: true
+    fairness_dashboard: true
+
+database:
+  type: "sqlite"
+  path: "data/nova_database.db"
+  tables:
+    partners: "grab_partners"
+    predictions: "credit_predictions"
+    fairness_metrics: "fairness_monitoring"
+    model_performance: "model_metrics"
+
+monitoring:
+  model_drift:
+    enabled: true
+    threshold: 0.1
+    check_frequency: "daily"
+  bias_monitoring:
+    enabled: true
+    frequency: "real_time"
+    alert_threshold: 0.05
+  performance_monitoring:
+    enabled: true
+    metrics_to_track:
+      - "accuracy"
+      - "auc_roc"
+      - "precision"
+      - "recall"
+    alert_threshold: 0.05
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  handlers:
+    - "console"
+    - "file"
+  file_config:
+    filename: "logs/nova.log"
+    max_bytes: 10485760
+    backup_count: 5
+
+docker:
+  base_image: "python:3.9-slim"
+  working_dir: "/app"
+  expose_port: 8000
+  requirements_file: "requirements.txt"
+  environment_variables:
+    PYTHONPATH: "/app"
+    ENVIRONMENT: "production"
+
+security:
+  api_key_required: false
+  jwt_secret: "your-secret-key-here"
+  token_expiry_hours: 24
+  data_encryption:
+    enabled: false
+    algorithm: "AES-256"
+
+performance:
+  multiprocessing:
+    enabled: true
+    num_processes: 4
+  caching:
+    enabled: true
+    backend: "memory"
+    ttl_seconds: 3600
+  batch_processing:
+    enabled: true
+    batch_size: 1000
+
+deployment:
+  environment: "development"
+  cloud:
+    provider: "aws"
+    region: "ap-southeast-1"
+  scaling:
+    auto_scaling: true
+    min_instances: 1
+    max_instances: 10
+    target_cpu_utilization: 70

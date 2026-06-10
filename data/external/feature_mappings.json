@@ -1,0 +1,51 @@
+{
+  "project_info": {
+    "name": "Project Nova - GrabHack 2025",
+    "team": "Professional Winners",
+    "members": ["Aryan Singh", "Arnavv Agnihotri"],
+    "college": "Birla Institute of Technology, Mesra",
+    "created_date": "2025-09-07T00:00:00Z",
+    "description": "Feature mappings and data schema for equitable credit scoring"
+  },
+
+  "numerical_features": {
+    "monthly_earnings": {
+      "description": "Average monthly earnings from Grab platform (SGD)",
+      "min_value": 800,
+      "max_value": 8000,
+      "unit": "SGD",
+      "data_type": "float",
+      "importance": "high"
+    },
+    "...": "Other numerical features similarly defined"
+  },
+
+  "categorical_features": {
+    "partner_type": {
+      "description": "Type of Grab partner",
+      "categories": ["driver", "delivery", "merchant"],
+      "encoding": {"driver": 0, "delivery": 1, "merchant": 2},
+      "importance": "high"
+    },
+    "...": "Other categorical features similarly defined"
+  },
+
+  "derived_features": {
+    "earnings_stability_score": {
+      "description": "Consistency of monthly earnings (0-1 scale)",
+      "calculation": "Based on coefficient of variation of monthly earnings",
+      "data_type": "float",
+      "importance": "high"
+    },
+    "...": "Other derived features similarly defined"
+  },
+
+  "protected_attributes": {
+    "attributes": ["gender", "age_group", "city", "education_level"],
+    "fairness_constraints": {
+      "demographic_parity_threshold": 0.1,
+      "equalized_odds_threshold": 0.1,
+      "individual_fairness_threshold": 0.05
+    }
+  }
+}
