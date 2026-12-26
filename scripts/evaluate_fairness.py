@@ -17,7 +17,8 @@ import numpy as np
 import joblib
 from pathlib import Path
 
-# Add src to path
+# Add repo root and src to path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 
 from data.data_processor import DataProcessor
@@ -33,14 +34,14 @@ def load_trained_models(model_dir="models/trained_models"):
         return models
     
     for model_file in model_dir.glob("*.pkl"):
-       if "processor" in model_file.stem.lower():
-        continue  # Skip processor files
-    try:
-        model_name = model_file.stem.replace("_model", "")
-        models[model_name] = joblib.load(model_file)
-        print(f"✅ Loaded {model_name} model")
-    except Exception as e:
-        print(f"❌ Failed to load {model_file}: {e}")
+        if "processor" in model_file.stem.lower():
+            continue  # Skip processor files
+        try:
+            model_name = model_file.stem.replace("_model", "")
+            models[model_name] = joblib.load(model_file)
+            print(f"✅ Loaded {model_name} model")
+        except Exception as e:
+            print(f"❌ Failed to load {model_file}: {e}")
 
     
     return models
@@ -146,8 +147,9 @@ def main():
     print("🚀 Starting Fairness Evaluation for Project Nova")
     print("=" * 60)
     
-    # Load and process data
-    data_path = "data/raw/simulated_grab_partners.csv"
+    # Load and process data (prefer held-out test split if available)
+    test_path = "data/Project_Nova_GrabHack2025/data/processed/test_data.csv"
+    data_path = test_path if os.path.exists(test_path) else "data/raw/simulated_grab_partners.csv"
     
     if not os.path.exists(data_path):
         print(f"❌ Data file not found at {data_path}")
@@ -157,14 +159,17 @@ def main():
     df = pd.read_csv(data_path)
     print(f"📊 Data shape: {df.shape}")
     
-    # Process data
-    processor = DataProcessor()
-    X, y, partner_ids = processor.process_data_pipeline(df, fit=False)  # Don't refit processors
+    # Load fitted processor saved during training
+    processor_path = "models/trained_models/data_processor.pkl"
+    if os.path.exists(processor_path):
+        processor = joblib.load(processor_path)
+    else:
+        processor = DataProcessor()
+    X, y, partner_ids = processor.process_data_pipeline(df, fit=False)
     
-    # Define protected groups (adjust based on your data)
-    protected_groups = {
-        'gender': df['gender'] if 'gender' in df.columns else pd.Series([0, 1] * (len(df)//2 + 1))[:len(df)]
-    }
+    # Define protected groups from raw DataFrame (excluded from model features)
+    protected_cols = [c for c in ['gender', 'age_group', 'city', 'education_level'] if c in df.columns]
+    protected_groups = {col: df[col] for col in protected_cols}
     
     # Load trained models
     models = load_trained_models()
@@ -188,9 +193,9 @@ def main():
             all_results[model_name] = {"error": str(e)}
     
     # Generate report
-    generate_fairness_report(all_results)
+    generate_fairness_report(all_results, output_path="scripts/reports/fairness_evaluation_report.txt")
     
-    print(f"\n🎉 Fairness evaluation completed for {len(models)+1} models!")
+    print(f"\n🎉 Fairness evaluation completed for {len(models)} models!")
     print("=" * 60)
 
 if __name__ == "__main__":

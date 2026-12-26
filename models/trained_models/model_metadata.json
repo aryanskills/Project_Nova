@@ -1,0 +1,62 @@
+{
+  "trained_at": "2026-12-26T09:23:04.396094+00:00",
+  "features": [
+    "account_age_months",
+    "monthly_earnings",
+    "trip_frequency",
+    "avg_rating",
+    "completion_rate",
+    "avg_trip_distance",
+    "peak_hours_ratio",
+    "weekly_active_days",
+    "customer_complaints",
+    "bonus_earnings_ratio",
+    "partner_type",
+    "vehicle_type",
+    "service_type",
+    "earnings_stability_score",
+    "customer_satisfaction_index",
+    "platform_engagement_score",
+    "risk_behavior_score"
+  ],
+  "train_samples": 35020,
+  "test_samples": 7500,
+  "metrics": {
+    "LogisticRegression": {
+      "accuracy": 0.5409,
+      "precision": 0.1891,
+      "recall": 0.6664,
+      "f1": 0.2946,
+      "roc_auc": 0.6346,
+      "pr_auc": 0.2143,
+      "confusion_matrix": [
+        [
+          3338,
+          3083
+        ],
+        [
+          360,
+          719
+        ]
+      ]
+    },
+    "RandomForest": {
+      "accuracy": 0.6936,
+      "precision": 0.2054,
+      "recall": 0.3939,
+      "f1": 0.27,
+      "roc_auc": 0.6355,
+      "pr_auc": 0.2024,
+      "confusion_matrix": [
+        [
+          4777,
+          1644
+        ],
+        [
+          654,
+          425
+        ]
+      ]
+    }
+  }
+}
