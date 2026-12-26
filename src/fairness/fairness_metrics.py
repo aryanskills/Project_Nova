@@ -2,7 +2,8 @@
 Fairness Metrics Module for Project Nova
 ========================================
 
-Defines functions to calculate various fairness metrics for credit scoring models.
+Defines functions to calculate fairness metrics across binary or multi-group
+protected attributes for credit scoring models.
 
 Team: Professional Winners
 Members: Aryan Singh, Arnavv Agnihotri
@@ -13,104 +14,55 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import confusion_matrix
 
+
+def _group_masks(protected_group: pd.Series):
+    groups = pd.Series(protected_group).dropna().unique()
+    return [(g, (protected_group == g).to_numpy()) for g in groups if (protected_group == g).sum() > 0]
+
+
 def demographic_parity(y_true: pd.Series, y_pred: np.ndarray, protected_group: pd.Series) -> float:
-    """
-    Calculate demographic parity difference.
+    """Maximum difference in positive prediction rates across protected groups."""
+    y_pred_arr = np.asarray(y_pred)
+    rates = [float(y_pred_arr[mask].mean()) for _, mask in _group_masks(protected_group)]
+    if len(rates) < 2:
+        return 0.0
+    return float(max(rates) - min(rates))
 
-    Args:
-        y_true: True labels.
-        y_pred: Predicted labels.
-        protected_group: Binary group membership (0 or 1).
-
-    Returns:
-        Absolute difference in positive prediction rates between groups.
-    """
-    group0 = protected_group == 0
-    group1 = protected_group == 1
-
-    ppr0 = y_pred[group0].mean()
-    ppr1 = y_pred[group1].mean()
-
-    return abs(ppr0 - ppr1)
 
 def equalized_odds(y_true: pd.Series, y_pred: np.ndarray, protected_group: pd.Series) -> float:
-    """
-    Calculate equalized odds difference.
+    """Maximum difference in TPR and FPR across protected groups."""
+    y_true_arr = np.asarray(y_true)
+    y_pred_arr = np.asarray(y_pred)
+    tprs, fprs = [], []
+    for _, mask in _group_masks(protected_group):
+        tn, fp, fn, tp = confusion_matrix(y_true_arr[mask], y_pred_arr[mask], labels=[0, 1]).ravel()
+        tprs.append(tp / (tp + fn) if (tp + fn) > 0 else 0.0)
+        fprs.append(fp / (fp + tn) if (fp + tn) > 0 else 0.0)
+    if len(tprs) < 2:
+        return 0.0
+    return float(max(max(tprs) - min(tprs), max(fprs) - min(fprs)))
 
-    Args:
-        y_true: True labels.
-        y_pred: Predicted labels.
-        protected_group: Binary group membership (0 or 1).
-
-    Returns:
-        Maximum absolute difference in TPR and FPR between groups.
-    """
-    group0 = protected_group == 0
-    group1 = protected_group == 1
-
-    tn0, fp0, fn0, tp0 = confusion_matrix(y_true[group0], y_pred[group0]).ravel()
-    tn1, fp1, fn1, tp1 = confusion_matrix(y_true[group1], y_pred[group1]).ravel()
-
-    tpr_diff = abs(tp0 / (tp0 + fn0) - tp1 / (tp1 + fn1))
-    fpr_diff = abs(fp0 / (fp0 + tn0) - fp1 / (fp1 + tn1))
-
-    return max(tpr_diff, fpr_diff)
 
 def equalized_opportunity(y_true: pd.Series, y_pred: np.ndarray, protected_group: pd.Series) -> float:
-    """
-    Calculate equalized opportunity difference.
+    """Maximum difference in true positive rates across protected groups."""
+    y_true_arr = np.asarray(y_true)
+    y_pred_arr = np.asarray(y_pred)
+    tprs = []
+    for _, mask in _group_masks(protected_group):
+        tn, fp, fn, tp = confusion_matrix(y_true_arr[mask], y_pred_arr[mask], labels=[0, 1]).ravel()
+        tprs.append(tp / (tp + fn) if (tp + fn) > 0 else 0.0)
+    if len(tprs) < 2:
+        return 0.0
+    return float(max(tprs) - min(tprs))
 
-    Args:
-        y_true: True labels.
-        y_pred: Predicted labels.
-        protected_group: Binary group membership (0 or 1).
-
-    Returns:
-        Absolute difference in true positive rates between groups.
-    """
-    group0 = protected_group == 0
-    group1 = protected_group == 1
-
-    tn0, fp0, fn0, tp0 = confusion_matrix(y_true[group0], y_pred[group0]).ravel()
-    tn1, fp1, fn1, tp1 = confusion_matrix(y_true[group1], y_pred[group1]).ravel()
-
-    tpr_diff = abs(tp0 / (tp0 + fn0) - tp1 / (tp1 + fn1))
-
-    return tpr_diff
 
 def calibration_difference(y_true: pd.Series, y_prob: np.ndarray, protected_group: pd.Series, bins: int = 10) -> float:
-    """
-    Calculate calibration difference across protected groups.
-
-    Args:
-        y_true: True labels.
-        y_prob: Predicted probability scores.
-        protected_group: Binary group membership (0 or 1).
-        bins: Number of probability bins.
-
-    Returns:
-        Maximum absolute difference in average predicted probability and actual rate between groups.
-    """
-    group0 = protected_group == 0
-    group1 = protected_group == 1
-
-    def compute_calibration(y_t, y_p):
-        bins_edges = np.linspace(0, 1, bins + 1)
-        bin_ids = np.digitize(y_p, bins_edges) - 1
-        bin_true = np.zeros(bins)
-        bin_prob = np.zeros(bins)
-        for i in range(bins):
-            mask = bin_ids == i
-            if np.sum(mask) > 0:
-                bin_true[i] = np.mean(y_t[mask])
-                bin_prob[i] = np.mean(y_p[mask])
-        return bin_true, bin_prob
-
-    true0, prob0 = compute_calibration(y_true[group0], y_prob[group0])
-    true1, prob1 = compute_calibration(y_true[group1], y_prob[group1])
-
-    # Calculate calibration error as max over bins of absolute difference between groups
-    calib_errors = np.abs((prob0 - true0) - (prob1 - true1))
-    max_calib_diff = np.nanmax(calib_errors)
-
-    return max_calib_diff
+    """Maximum difference in mean calibration gap across protected groups."""
+    y_true_arr = np.asarray(y_true, dtype=float)
+    y_prob_arr = np.asarray(y_prob, dtype=float)
+    gaps = []
+    for _, mask in _group_masks(protected_group):
+        gaps.append(abs(float(y_true_arr[mask].mean()) - float(y_prob_arr[mask].mean())))
+    if len(gaps) < 2:
+        return 0.0
+    return float(max(gaps) - min(gaps))

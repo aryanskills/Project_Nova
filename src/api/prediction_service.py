@@ -2,121 +2,147 @@
 Prediction Service Module for Project Nova
 ==========================================
 
-Provides the logic for loading the trained credit scoring model and making predictions.
+Provides the logic for loading the trained credit scoring models,
+preprocessing named partner features, predicting default risk, and
+computing feature attributions (SHAP for both LogisticRegression and RandomForest).
 
 Team: Professional Winners
 Members: Aryan Singh, Arnavv Agnihotri
 College: Birla Institute of Technology, Mesra
 """
 
+import logging
 import os
-import numpy as np
+from typing import Any, Dict, List, Optional, Union
+
 import joblib
+import numpy as np
 import pandas as pd
+
 from src.utils.model_utils import ModelUtils
-import shap
+
+logger = logging.getLogger(__name__)
+
+try:
+    import shap
+    SHAP_AVAILABLE = True
+except ImportError:
+    shap = None
+    SHAP_AVAILABLE = False
+
+FEATURE_NAMES: List[str] = [
+    "account_age_months",
+    "monthly_earnings",
+    "trip_frequency",
+    "avg_rating",
+    "completion_rate",
+    "avg_trip_distance",
+    "peak_hours_ratio",
+    "weekly_active_days",
+    "customer_complaints",
+    "bonus_earnings_ratio",
+    "partner_type",
+    "vehicle_type",
+    "service_type",
+    "earnings_stability_score",
+    "customer_satisfaction_index",
+    "platform_engagement_score",
+    "risk_behavior_score",
+]
 
 
 class PredictionService:
-    def __init__(self, 
-                 logistic_model_path: str = "models/trained_models/LogisticRegression_model.pkl",
-                 rf_model_path: str = "models/trained_models/RandomForest_model.pkl",
-                 processor_path: str = "models/trained_models/data_processor.pkl"):
-        """
-        Initialize prediction service, load the models AND the processor.
-
-        Args:
-            logistic_model_path: Path to the saved Logistic Regression model file.
-            rf_model_path: Path to the saved Random Forest model file.
-            processor_path: Path to the saved processor file.
-        """
+    def __init__(
+        self,
+        logistic_model_path: str = "models/trained_models/LogisticRegression_model.pkl",
+        rf_model_path: str = "models/trained_models/RandomForest_model.pkl",
+        processor_path: str = "models/trained_models/data_processor.pkl",
+    ):
         if not os.path.exists(logistic_model_path):
-            raise FileNotFoundError(f"Logistic Regression model file not found at: {logistic_model_path}")
+            raise FileNotFoundError(f"Logistic Regression model not found at: {logistic_model_path}")
         self.logistic_model = ModelUtils.load_model(logistic_model_path)
 
         if not os.path.exists(rf_model_path):
-            raise FileNotFoundError(f"Random Forest model file not found at: {rf_model_path}")
+            raise FileNotFoundError(f"Random Forest model not found at: {rf_model_path}")
         self.rf_model = ModelUtils.load_model(rf_model_path)
 
         if not os.path.exists(processor_path):
-            raise FileNotFoundError(f"Processor file not found at: {processor_path}")
+            raise FileNotFoundError(f"Processor not found at: {processor_path}")
         self.processor = joblib.load(processor_path)
 
-        # Define the feature names expected by the processor
-        self.feature_names = ['age', 'credit_history_length', 'num_credit_lines', 'gender']
+        self.feature_names = list(FEATURE_NAMES)
+        self.linear_explainer = None
+        self.tree_explainer = None
 
-        # Initialize SHAP explainer for logistic model using zero background
-        background_data = np.zeros((1, len(self.feature_names)))
-        self.shap_explainer = shap.LinearExplainer(self.logistic_model, background_data, feature_perturbation="interventional")
+        if SHAP_AVAILABLE:
+            try:
+                background = np.zeros((1, len(self.feature_names)))
+                self.linear_explainer = shap.LinearExplainer(
+                    self.logistic_model, background, feature_perturbation="interventional"
+                )
+            except Exception as e:
+                logger.warning(f"Could not initialize LinearExplainer: {e}")
 
-    def preprocess(self, X: np.ndarray) -> np.ndarray:
-        """
-        Preprocess input features using the saved processor.
+            try:
+                self.tree_explainer = shap.TreeExplainer(self.rf_model)
+            except Exception as e:
+                logger.warning(f"Could not initialize TreeExplainer: {e}")
 
-        Args:
-            X: Feature matrix (2D numpy array).
+    def preprocess(self, data: Union[Dict[str, Any], pd.DataFrame, np.ndarray]) -> pd.DataFrame:
+        """Preprocess named partner features (or DataFrame/array) using the fitted processor."""
+        if isinstance(data, dict):
+            df = pd.DataFrame([data])
+        elif isinstance(data, pd.DataFrame):
+            df = data.copy()
+        else:
+            df = pd.DataFrame(data, columns=self.feature_names)
 
-        Returns:
-            Preprocessed feature matrix.
-        """
-        df = pd.DataFrame(X, columns=self.feature_names)
         processed_X, _, _ = self.processor.process_data_pipeline(df, fit=False)
         return processed_X
 
-    def predict(self, X: np.ndarray, model_name: str = "logistic") -> np.ndarray:
-        """
-        Predict class labels for given features using specified model.
+    def _get_model(self, model_name: str):
+        return self.rf_model if model_name.lower() == "randomforest" else self.logistic_model
 
-        Args:
-            X: Feature matrix (2D numpy array).
-            model_name: Which model to use: "logistic" or "randomforest".
+    def predict(self, data: Union[Dict[str, Any], pd.DataFrame, np.ndarray], model_name: str = "logistic") -> np.ndarray:
+        X_proc = self.preprocess(data)
+        return self._get_model(model_name).predict(X_proc)
 
-        Returns:
-            Predicted class labels array.
-        """
-        X_proc = self.preprocess(X)
-        if model_name.lower() == "randomforest":
-            return self.rf_model.predict(X_proc)
-        else:
-            return self.logistic_model.predict(X_proc)
+    def predict_proba(self, data: Union[Dict[str, Any], pd.DataFrame, np.ndarray], model_name: str = "logistic") -> np.ndarray:
+        X_proc = self.preprocess(data)
+        model = self._get_model(model_name)
+        if hasattr(model, "predict_proba"):
+            return model.predict_proba(X_proc)[:, 1]
+        return model.predict(X_proc).astype(float)
 
-    def predict_proba(self, X: np.ndarray, model_name: str = "logistic") -> np.ndarray:
-        """
-        Predict class probabilities for given features using specified model.
+    def explain(
+        self, data: Union[Dict[str, Any], pd.DataFrame, np.ndarray], model_name: str = "logistic"
+    ) -> Optional[Dict[str, float]]:
+        """Return per-feature attribution dict for the first row using SHAP (or linear/tree fallback)."""
+        X_proc = self.preprocess(data)
+        cols = X_proc.columns.tolist()
+        is_rf = model_name.lower() == "randomforest"
 
-        Args:
-            X: Feature matrix (2D numpy array).
-            model_name: Which model to use: "logistic" or "randomforest".
-
-        Returns:
-            Probability of the positive class.
-        """
-        X_proc = self.preprocess(X)
-        if model_name.lower() == "randomforest":
-            if hasattr(self.rf_model, "predict_proba"):
-                proba = self.rf_model.predict_proba(X_proc)
-                return proba[:, 1]
+        if is_rf and self.tree_explainer is not None:
+            vals = self.tree_explainer.shap_values(X_proc)
+            # TreeExplainer may return list [class0, class1] or 3D array (n, features, 2)
+            if isinstance(vals, list):
+                row_vals = np.asarray(vals[1])[0]
+            elif np.asarray(vals).ndim == 3:
+                row_vals = np.asarray(vals)[0, :, 1]
             else:
-                preds = self.rf_model.predict(X_proc)
-                return np.array([float(p) for p in preds])
-        else:
-            if hasattr(self.logistic_model, "predict_proba"):
-                proba = self.logistic_model.predict_proba(X_proc)
-                return proba[:, 1]
-            else:
-                preds = self.logistic_model.predict(X_proc)
-                return np.array([float(p) for p in preds])
+                row_vals = np.asarray(vals)[0]
+            return {col: round(float(v), 6) for col, v in zip(cols, row_vals)}
 
-    def explain(self, X: np.ndarray) -> list:
-        """
-        Return SHAP values for the input X (numpy array), for logistic model only.
+        if not is_rf and self.linear_explainer is not None:
+            vals = self.linear_explainer.shap_values(X_proc)
+            row_vals = np.asarray(vals)[0]
+            return {col: round(float(v), 6) for col, v in zip(cols, row_vals)}
 
-        Args:
-            X: Feature matrix (2D numpy array).
-
-        Returns:
-            List of SHAP values per feature.
-        """
-        X_proc = self.preprocess(X)
-        shap_values = self.shap_explainer.shap_values(X_proc)
-        return shap_values.tolist()
+        # Fallback if shap is not installed
+        row = X_proc.iloc[0].to_numpy(dtype=float)
+        if not is_rf and hasattr(self.logistic_model, "coef_"):
+            contribs = self.logistic_model.coef_[0] * row
+            return {col: round(float(v), 6) for col, v in zip(cols, contribs)}
+        if is_rf and hasattr(self.rf_model, "feature_importances_"):
+            return {col: round(float(v), 6) for col, v in zip(cols, self.rf_model.feature_importances_)}
+        return None

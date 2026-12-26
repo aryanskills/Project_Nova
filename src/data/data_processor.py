@@ -47,7 +47,7 @@ class DataProcessor:
         self.categorical_features = []
         self.derived_features = []
         self.protected_attributes = []
-        self.target_column = 'defaulted'
+        self.target_column = 'credit_default'
         self.partner_id_column = 'partner_id'
         
         # Preprocessing objects
@@ -87,16 +87,29 @@ class DataProcessor:
     def _set_default_features(self):
         """Set default feature lists if mappings file not found"""
         self.numerical_features = [
-        "age",
-        "income_loan_amount",
-        "credit_history_length",
-        "num_credit_lines"
+            "account_age_months",
+            "monthly_earnings",
+            "trip_frequency",
+            "avg_rating",
+            "completion_rate",
+            "avg_trip_distance",
+            "peak_hours_ratio",
+            "weekly_active_days",
+            "customer_complaints",
+            "bonus_earnings_ratio",
         ]
         self.categorical_features = [
-        "gender"
+            "partner_type",
+            "vehicle_type",
+            "service_type",
         ]
-        self.derived_features = []
-        self.protected_attributes = ["gender"]  # if that's your fairness group
+        self.derived_features = [
+            "earnings_stability_score",
+            "customer_satisfaction_index",
+            "platform_engagement_score",
+            "risk_behavior_score",
+        ]
+        self.protected_attributes = ["gender", "age_group", "city", "education_level", "marital_status"]
 
     
     def load_data(self, file_path: str, data_type: str = "raw") -> pd.DataFrame:
@@ -408,8 +421,13 @@ class DataProcessor:
         
         X = df[available_features].copy()
         
-        # Get target if available
-        y = df[self.target_column] if self.target_column in df.columns else None
+        # Get target if available (support legacy 'defaulted' column name as fallback)
+        if self.target_column in df.columns:
+            y = df[self.target_column]
+        elif 'defaulted' in df.columns:
+            y = df['defaulted']
+        else:
+            y = None
         
         # Get partner IDs
         partner_ids = df[self.partner_id_column] if self.partner_id_column in df.columns else None

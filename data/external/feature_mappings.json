@@ -5,43 +5,49 @@
     "members": ["Aryan Singh", "Arnavv Agnihotri"],
     "college": "Birla Institute of Technology, Mesra",
     "created_date": "2025-09-07T00:00:00Z",
-    "description": "Feature mappings and data schema for equitable credit scoring"
+    "description": "Feature mappings and data schema for equitable credit scoring (protected attributes excluded from model features)"
   },
 
   "numerical_features": {
-    "monthly_earnings": {
-      "description": "Average monthly earnings from Grab platform (SGD)",
-      "min_value": 800,
-      "max_value": 8000,
-      "unit": "SGD",
-      "data_type": "float",
-      "importance": "high"
-    },
-    "...": "Other numerical features similarly defined"
+    "account_age_months": {"description": "Months on Grab platform", "data_type": "int"},
+    "monthly_earnings": {"description": "Average monthly earnings (SGD)", "data_type": "float"},
+    "trip_frequency": {"description": "Weekly trip/order count", "data_type": "int"},
+    "avg_rating": {"description": "Average customer rating (1-5)", "data_type": "float"},
+    "completion_rate": {"description": "Order/trip completion rate (0-1)", "data_type": "float"},
+    "avg_trip_distance": {"description": "Average trip distance (km)", "data_type": "float"},
+    "peak_hours_ratio": {"description": "Share of trips during peak hours (0-1)", "data_type": "float"},
+    "weekly_active_days": {"description": "Active days per week (1-7)", "data_type": "int"},
+    "customer_complaints": {"description": "Number of customer complaints", "data_type": "int"},
+    "bonus_earnings_ratio": {"description": "Bonus share of earnings (0-1)", "data_type": "float"}
   },
 
   "categorical_features": {
     "partner_type": {
       "description": "Type of Grab partner",
       "categories": ["driver", "delivery", "merchant"],
-      "encoding": {"driver": 0, "delivery": 1, "merchant": 2},
-      "importance": "high"
+      "data_type": "string"
     },
-    "...": "Other categorical features similarly defined"
+    "vehicle_type": {
+      "description": "Vehicle type used by partner",
+      "categories": ["car", "motorcycle", "bicycle", "none"],
+      "data_type": "string"
+    },
+    "service_type": {
+      "description": "Primary Grab service",
+      "categories": ["GrabCar", "GrabFood", "GrabExpress", "GrabMart"],
+      "data_type": "string"
+    }
   },
 
   "derived_features": {
-    "earnings_stability_score": {
-      "description": "Consistency of monthly earnings (0-1 scale)",
-      "calculation": "Based on coefficient of variation of monthly earnings",
-      "data_type": "float",
-      "importance": "high"
-    },
-    "...": "Other derived features similarly defined"
+    "earnings_stability_score": {"description": "Consistency of monthly earnings (0-1)", "data_type": "float"},
+    "customer_satisfaction_index": {"description": "Composite customer satisfaction (0-1)", "data_type": "float"},
+    "platform_engagement_score": {"description": "Composite platform engagement (0-1)", "data_type": "float"},
+    "risk_behavior_score": {"description": "Composite operational risk indicator (0-1)", "data_type": "float"}
   },
 
   "protected_attributes": {
-    "attributes": ["gender", "age_group", "city", "education_level"],
+    "attributes": ["gender", "age_group", "city", "education_level", "marital_status"],
     "fairness_constraints": {
       "demographic_parity_threshold": 0.1,
       "equalized_odds_threshold": 0.1,
